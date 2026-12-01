@@ -1,0 +1,6 @@
+<%- include('partials/head', { title: 'Entrar' }) %>
+<section class="hero"><div class="balloon">🎈</div><h1>O banco do seu Jogo da Vida</h1>
+<p>Salário, seguros, ações e cartas de riqueza sem dinheiro de papel. Cada ganho ou perda passa pelo banco.</p>
+<% if (google) { %><a class="btn big" href="/auth/google">Entrar com Google</a><% } %>
+<% if (dev) { %><form method="post" action="/auth/dev" class="row"><input name="name" placeholder="Nome (modo de teste)" required><button class="btn">Entrar</button></form><% } %></section>
+<%- include('partials/foot') %>

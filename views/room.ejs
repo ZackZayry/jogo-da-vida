@@ -1,0 +1,40 @@
+<%- include('partials/head', { title: room.name }) %>
+<div class="bar"><h1><%= room.name %></h1><span>Código <b class="code"><%= room.code %></b> · <%= room.status === 'FINISHED' ? 'Encerrada' : 'Em jogo' %></span></div>
+<% if (ranking.length) { %><section class="card win"><h2>Quem venceu</h2><ol>
+<% ranking.forEach(r => { %><li><%= r.name %> — <%= r.bankrupt ? 'FALIDO' : m(r.total) %></li><% }) %></ol>
+<p class="muted">Dinheiro + $ 120.000 por ação + $ 8.000 do seguro de vida. Seguros de carro e casa não valem nada.</p></section><% } %>
+
+<% if (isBank) { %><section class="card bank"><h2>Painel do banco</h2>
+<h3>Pedidos pendentes (<%= pending.length %>)</h3>
+<% if (!pending.length) { %><p class="muted">Nenhum pedido agora. A página atualiza sozinha.</p><% } %>
+<% pending.forEach(t => { %><form class="req" method="post" action="/rooms/<%= room.code %>/bank/decide/<%= t.id %>">
+<div><b><%= t.pname %></b>: <%= t.type === 'JOB' ? 'quer o emprego ' + t.job_name : t.type === 'CARD_USE' ? 'quer usar uma carta de riqueza' : t.type === 'REVENGE' ? 'Vingança contra ' + t.tname : (R[t.type] ? R[t.type].label : t.type) %>
+<% if (t.type !== 'JOB' && t.type !== 'CARD_USE') { %> <span class="amt <%= t.amount < 0 ? 'neg' : 'pos' %>"><%= m(t.amount) %></span><% } %></div>
+<% if (t.type === 'JOB') { %><input type="number" name="salary" placeholder="Salário" value="<%= t.default_salary || '' %>"><% } %>
+<button class="btn ok" name="action" value="approve">Aprovar</button><button class="btn no" name="action" value="reject">Recusar</button></form><% }) %>
+
+<h3>Jogadores</h3><div class="scroll"><table><tr><th>Jogador</th><th>Saldo</th><th>Emprego</th><th>Situação</th><th>Ações do banco</th></tr>
+<% players.forEach(p => { %><tr><td data-l="Jogador"><%= p.name %></td><td data-l="Saldo"><%= m(p.balance) %></td><td data-l="Emprego"><%= p.job_name || '—' %> <%= p.salary ? '(' + m(p.salary) + ')' : '' %></td>
+<td data-l="Situação"><%= p.married ? 'Casado' : 'Solteiro' %> · <%= p.children %> filho(s) · <%= p.notes %> nota(s)<br>
+<%= p.stocks ? '📈 ação ' : '' %><%= p.ins_car ? '🚗 ' : '' %><%= p.ins_house ? '🏠 ' : '' %><%= p.ins_life ? '❤️ ' : '' %><%= p.has_house ? '(tem residência)' : '' %><%= p.bankrupt ? ' FALIDO' : '' %></td>
+<td data-l="Ações do banco"><form class="inline" method="post" action="/rooms/<%= room.code %>/bank/adjust"><input type="hidden" name="player_id" value="<%= p.id %>"><input type="number" name="amount" placeholder="± valor" required><input name="note" placeholder="motivo"><button class="btn sm">Ajustar</button></form>
+<form class="inline" method="post" action="/rooms/<%= room.code %>/bank/card"><input type="hidden" name="player_id" value="<%= p.id %>"><select name="type"><% Object.entries(CARDS).forEach(([k, v]) => { %><option value="<%= k %>"><%= v %></option><% }) %></select><button class="btn sm">Dar carta</button></form>
+<form class="inline" method="post" action="/rooms/<%= room.code %>/bank/house"><input type="hidden" name="player_id" value="<%= p.id %>"><input type="hidden" name="value" value="<%= p.has_house ? 0 : 1 %>"><button class="btn sm"><%= p.has_house ? 'Remover residência' : 'Confirmar residência' %></button></form>
+<form class="inline" method="post" action="/rooms/<%= room.code %>/bank/bankrupt"><input type="hidden" name="player_id" value="<%= p.id %>"><button class="btn sm no">Falência</button></form></td></tr><% }) %></table></div>
+<% if (room.status !== 'FINISHED') { %><form method="post" action="/rooms/<%= room.code %>/bank/finish"><button class="btn no">Encerrar partida e ver ranking</button></form><% } %></section><% } %>
+
+<% if (me) { %><section class="card me"><h2>Minha conta</h2>
+<div class="balance"><%= m(me.balance) %></div>
+<p><b>Emprego:</b> <%= (players.find(p => p.id === me.id) || {}).job_name || 'sem emprego' %> <%= me.salary ? '· salário ' + m(me.salary) : '' %> · <b>Notas promissórias:</b> <%= me.notes %> · <b>Filhos:</b> <%= me.children %> · <%= me.married ? 'Casado(a)' : 'Solteiro(a)' %></p>
+<p class="chips"><span class="chip <%= me.stocks ? 'on' : '' %>">Ação</span><span class="chip <%= me.ins_car ? 'on' : '' %>">Seguro carro</span><span class="chip <%= me.ins_house ? 'on' : '' %>">Seguro casa</span><span class="chip <%= me.ins_life ? 'on' : '' %>">Seguro vida</span><span class="chip <%= me.has_house ? 'on' : '' %>">Residência</span></p>
+<% if (cards.length) { %><h3>Cartas de riqueza</h3><% cards.forEach(c => { %><form class="inline" method="post" action="/rooms/<%= room.code %>/request"><input type="hidden" name="type" value="CARD_USE"><input type="hidden" name="card_id" value="<%= c.id %>"><span class="chip on"><%= CARDS[c.type] %></span><button class="btn sm">Usar</button></form><% }) %><% } %>
+<% if (room.status !== 'FINISHED' && !me.bankrupt) { %>
+<h3>Emprego</h3><form class="inline" method="post" action="/rooms/<%= room.code %>/request"><input type="hidden" name="type" value="JOB"><select name="job_id"><% jobs.forEach(j => { %><option value="<%= j.id %>"><%= j.name %> (<%= j.path === 'FACULDADE' ? 'faculdade' : 'negócios' %>)</option><% }) %></select><button class="btn sm">Pedir ao banco</button></form>
+<h3>Vingança</h3><form class="inline" method="post" action="/rooms/<%= room.code %>/request"><input type="hidden" name="type" value="REVENGE"><select name="target_id"><% players.filter(p => p.id !== me.id && !p.bankrupt).forEach(p => { %><option value="<%= p.id %>"><%= p.name %></option><% }) %></select><button class="btn sm">Receber $ 200.000</button></form>
+<% const groups = {}; Object.entries(R).forEach(([k, r]) => (groups[r.group] = groups[r.group] || []).push([k, r])); %>
+<% Object.entries(groups).forEach(([g, items]) => { %><h3 class="g-<%= g.toLowerCase().replace(/[^a-z]/g, '') %>"><%= g %></h3><div class="acts"><% items.forEach(([k, r]) => { %>
+<form method="post" action="/rooms/<%= room.code %>/request"><input type="hidden" name="type" value="<%= k %>"><% if (r.needsQty) { %><input type="number" name="qty" placeholder="<%= r.needsQty %>" min="1" max="24000" required><% } %><button class="btn act"><%= r.label %></button></form><% }) %></div><% }) %>
+<% } %>
+<h3>Meu extrato</h3><ul class="hist"><% history.forEach(t => { %><li class="<%= t.status.toLowerCase() %>"><%= R[t.type] ? R[t.type].label : t.type %> — <%= t.status === 'PENDING' ? 'aguardando banco' : t.status === 'APPROVED' ? m(t.amount) : 'recusado' + (t.note ? ': ' + t.note : '') %></li><% }) %></ul></section><% } %>
+<script>setInterval(() => { if (!document.querySelector('input:focus,select:focus')) location.reload(); }, 6000);</script>
+<%- include('partials/foot') %>

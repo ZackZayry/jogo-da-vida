@@ -1,0 +1,11 @@
+<%- include('partials/head', { title: 'Salas' }) %>
+<div class="grid2">
+<form class="card" method="post" action="/rooms"><h2>Criar sala (você é o banco)</h2>
+<input name="name" placeholder="Nome da sala" required>
+<label class="chk"><input type="checkbox" name="play" value="1"> Também vou jogar</label><button class="btn">Criar sala</button></form>
+<form class="card" method="post" action="/rooms/join"><h2>Entrar numa sala</h2>
+<input name="code" placeholder="Código de 5 letras" maxlength="5" required><button class="btn">Entrar</button></form></div>
+<h2>Minhas salas</h2>
+<% if (!rooms.length) { %><p class="muted">Você ainda não tem salas. Crie uma ou entre com um código.</p><% } %>
+<% rooms.forEach(r => { %><a class="card room-link" href="/rooms/<%= r.code %>"><b><%= r.name %></b><span class="code"><%= r.code %></span><span class="muted"><%= r.status === 'FINISHED' ? 'Encerrada' : 'Em jogo' %><%= r.bank_user_id === user.id ? ' · você é o banco' : '' %></span></a><% }) %>
+<%- include('partials/foot') %>
