@@ -2,8 +2,8 @@ const r = require('express').Router(), passport = require('passport');
 const A = require('../controllers/authController'), Rm = require('../controllers/roomController'), B = require('../controllers/bankController');
 const w = f => (req, res, next) => Promise.resolve(f(req, res, next)).catch(next); // repassa erros ao handler
 r.get('/', A.login);
-r.get('/auth/google', passport.authenticate('google', { scope: ['profile', 'email'] }));
-r.get('/auth/google/callback', passport.authenticate('google', { failureRedirect: '/' }), (q, s) => s.redirect('/home'));
+r.get('/auth/google', (req, res, next) => process.env.GOOGLE_CLIENT_ID ? passport.authenticate('google', { scope: ['profile', 'email'] })(req, res, next) : next('Login com Google não configurado'));
+r.get('/auth/google/callback', (req, res, next) => process.env.GOOGLE_CLIENT_ID ? passport.authenticate('google', { failureRedirect: '/' })(req, res, next) : next('Login com Google não configurado'), (q, s) => s.redirect('/home'));
 r.post('/auth/dev', w(A.dev)); r.get('/logout', A.logout);
 r.use(A.guard);
 r.get('/home', w(Rm.home)); r.post('/rooms', w(Rm.create)); r.post('/rooms/join', w(Rm.join));
