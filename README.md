@@ -37,7 +37,7 @@ Toda ação que ganha ou tira dinheiro de alguém é um **pedido**: o saldo só 
 
 ## 🧰 Tecnologias
 
-Node.js · Express · EJS · MySQL (mysql2) · Passport (Google OAuth 2.0) · express-session
+Node.js · Express · EJS · MySQL (mysql2) · Passport (Google OAuth 2.0) · express-session · Docker / Docker Compose · Cloudflare Tunnel (`cloudflared`)
 
 Arquitetura **MVC**.
 
@@ -47,6 +47,9 @@ Arquitetura **MVC**.
 jogo-da-vida/
 ├── app.js                 # Configuração do servidor
 ├── schema.sql             # Criação do banco MySQL
+├── Dockerfile             # Imagem Node.js do aplicativo
+├── docker-compose.yml     # Orquestração (app + MySQL 8 + Cloudflare Tunnel)
+├── .env.example           # Modelo de variáveis de ambiente
 ├── config/
 │   ├── db.js              # Pool de conexões
 │   ├── passport.js        # Login com Google
@@ -69,6 +72,37 @@ jogo-da-vida/
 ```
 
 ## 🚀 Como rodar
+
+### Opção 1: Com Docker + Cloudflare Tunnel (Recomendado)
+
+**Pré-requisitos:** Docker e Docker Compose.
+
+```bash
+# 1. Copie e edite o arquivo de ambiente
+cp .env.example .env
+
+# 2. Suba o banco MySQL, o aplicativo e o Cloudflare Tunnel
+docker compose up -d --build
+```
+
+- O MySQL 8 sobe automaticamente em uma **rede interna isolada** (porta `3306` não fica exposta para fora) e executa o `schema.sql` na primeira inicialização.
+- O aplicativo fica disponível localmente em `http://localhost:3000` (apenas `127.0.0.1`) e externamente pela URL configurada no seu Cloudflare Tunnel.
+- Para rodar no Docker **apenas localmente** (sem o túnel da Cloudflare):
+  ```bash
+  docker compose up -d --build db app
+  ```
+
+#### Configurando o Cloudflare Tunnel
+
+1. Acesse o [Cloudflare Zero Trust](https://one.dash.cloudflare.com) → **Networks** → **Tunnels** → **Create a tunnel** (tipo **Cloudflared**).
+2. Copie o **token** do túnel e cole em `CLOUDFLARE_TUNNEL_TOKEN` no seu `.env`.
+3. Na aba **Public Hostname** do túnel, adicione seu subdomínio (ex.: `jogodavida.seudominio.com`) apontando para:
+   - **Type:** `HTTP`
+   - **URL:** `app:3000`
+4. Se usar Login com Google, atualize `GOOGLE_CALLBACK_URL` no `.env` para `https://jogodavida.seudominio.com/auth/google/callback` e adicione a mesma URL nas URIs autorizadas do Google Cloud Console.
+5. Reinicie os containers (`docker compose up -d`).
+
+### Opção 2: Rodando localmente sem Docker
 
 **Pré-requisitos:** Node.js 18+ e MySQL 8.
 
@@ -95,12 +129,14 @@ Abra http://localhost:3000.
 
 | Variável | Descrição |
 |---|---|
-| `PORT` | Porta do servidor (padrão 3000) |
+| `PORT` | Porta do servidor (padrão `3000`) |
 | `SESSION_SECRET` | Chave longa e aleatória para assinar a sessão |
-| `DB_HOST` `DB_USER` `DB_PASS` `DB_NAME` | Conexão com o MySQL |
+| `DB_HOST` `DB_USER` `DB_PASS` `DB_NAME` | Conexão com o MySQL (uso local sem Docker) |
+| `DB_ROOT_PASSWORD` `DOCKER_DB_USER` `DOCKER_DB_PASS` | Credenciais do MySQL 8 no Docker Compose (usuário dedicado sem root) |
 | `GOOGLE_CLIENT_ID` `GOOGLE_CLIENT_SECRET` | Credenciais OAuth do Google |
-| `GOOGLE_CALLBACK_URL` | `http://localhost:3000/auth/google/callback` |
+| `GOOGLE_CALLBACK_URL` | URL de retorno do Google (ex.: `https://seu-dominio/auth/google/callback`) |
 | `DEV_LOGIN` | `true` libera login só com nome, para testes sem Google |
+| `CLOUDFLARE_TUNNEL_TOKEN` | Token do túnel gerado no painel Cloudflare Zero Trust |
 
 Gerar um `SESSION_SECRET`:
 
